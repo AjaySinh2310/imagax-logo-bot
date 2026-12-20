@@ -1,4 +1,4 @@
-"""IMAGAX Logo Bot.
+"""IMAGAX Logo Bot (webhook mode for Render).
 
 Telegram bot for ordering IMAGAX logos.
 Plans (number of logos: price in INR): 1: 50, 2: 80, 3: 150.
@@ -7,8 +7,10 @@ Configuration is read from environment variables only:
   BOT_TOKEN  - Telegram bot token from BotFather (required)
   UPI_ID     - UPI ID for payments (placeholder if not set)
   ADMIN_ID   - Optional Telegram user/chat ID of the admin
+  PORT       - Port to listen on (provided by Render)
 
-Never hard-code a real token or UPI ID in this file.
+Webhook URL: https://imagax-logo-bot.onrender.com/<BOT_TOKEN>
+The token is read from the environment; never hard-code it here.
 """
 
 import logging
@@ -33,6 +35,10 @@ logger = logging.getLogger(__name__)
 BOT_TOKEN = os.getenv("BOT_TOKEN") or os.getenv("TELEGRAM_BOT_TOKEN")
 UPI_ID = os.getenv("UPI_ID", "your-upi-id@upi")
 ADMIN_ID = os.getenv("ADMIN_ID")
+PORT = int(os.getenv("PORT", "10000"))
+WEBHOOK_BASE_URL = os.getenv(
+    "WEBHOOK_BASE_URL", "https://imagax-logo-bot.onrender.com"
+).rstrip("/")
 
 # Number of logos -> price in INR
 PLANS = {1: 50, 2: 80, 3: 150}
@@ -133,8 +139,14 @@ def main() -> None:
     app.add_handler(CallbackQueryHandler(choose_plan, pattern=r"^plan_\d+$"))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
     app.add_handler(MessageHandler(filters.PHOTO, handle_message))
-    logger.info("IMAGAX Logo Bot is running...")
-    app.run_polling()
+    webhook_url = f"{WEBHOOK_BASE_URL}/{BOT_TOKEN}"
+    logger.info("IMAGAX Logo Bot starting in webhook mode on port %s...", PORT)
+    app.run_webhook(
+        listen="0.0.0.0",
+        port=PORT,
+        url_path=BOT_TOKEN,
+        webhook_url=webhook_url,
+    )
 
 
 if __name__ == "__main__":
